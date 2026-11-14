@@ -1,0 +1,22 @@
+Required Notice: Copyright (c) 2026 SwiftAkira (https://github.com/SwiftAkira/umbra-releases)
+
+This project is licensed under the PolyForm Noncommercial License 1.0.0
+(see LICENSE.md). You may use, copy, modify and share it for any
+noncommercial purpose. Selling it, using it to run a paid service, or
+using it in a business requires a commercial license from the copyright
+holder, SwiftAkira.
+
+Third-party components bundled in release builds keep their own licenses:
+
+  Xray-core        Mozilla Public License 2.0   https://github.com/XTLS/Xray-core
+                   (unmodified binary / library; source available at the URL)
+  geoip.dat /      CC-BY-SA-4.0 / MIT           https://github.com/Loyalsoldier/v2ray-rules-dat
+  geosite.dat                                   https://github.com/v2fly/domain-list-community
+  Wintun (Windows) Prebuilt-binaries license    https://www.wintun.net
+  Tauri            MIT / Apache-2.0             https://tauri.app
+  React            MIT                          https://react.dev
+  Motion           MIT                          https://motion.dev
+  Zustand          MIT                          https://github.com/pmndrs/zustand
+  Lucide icons     ISC                          https://lucide.dev
+  country-flag-icons MIT                        https://gitlab.com/catamphetamine/country-flag-icons
+  Fontsource fonts SIL OFL 1.1                  https://fontsource.org
