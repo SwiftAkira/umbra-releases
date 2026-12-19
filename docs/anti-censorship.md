@@ -1,6 +1,6 @@
 # How Umbra gets through the Great Firewall
 
-Notes on what works in mainland China (as of November 2026), what Umbra uses, and what to fall
+Notes on what works in mainland China (as of December 2026), what Umbra uses, and what to fall
 back to. Sources are linked next to each claim. Peer-reviewed measurements and Xray maintainer
 statements are the most trustworthy; anecdotes are marked as such.
 
@@ -43,8 +43,8 @@ The main risk is **IP blocking, not protocol detection**.
   ([#5758](https://github.com/XTLS/Xray-core/discussions/5758)). A Japanese VPS on a non-443 port
   blocked within 2 days in Oct 2026 [A] ([#7285](https://github.com/XTLS/Xray-core/issues/7285)).
 
-**How Umbra responds:** port 443 always, a mainstream cover site that isn't Apple or behind a CDN
-(chosen at random from a vetted list, so not every Umbra server looks alike), Chrome fingerprint,
+**How Umbra responds:** port 443 always, a mainstream cover site that isn't Apple, Microsoft or behind
+a CDN (chosen at random from a vetted list, so not every Umbra server looks alike), Chrome fingerprint,
 the server blocks traffic to Chinese IPs, and the guide recommends a **home connection**
 over popular VPS providers and warns against SSH from inside China.
 
@@ -124,12 +124,64 @@ reportedly hit least [A].
 
 **How Umbra's methods hold up:**
 
-| Method | Status, November 2026 |
+| Method | Status, December 2026 |
 | --- | --- |
-| Stealth (REALITY + Vision) | Works. Its biggest remaining fingerprint is the maximum record size; a CloseNotify fingerprint was fixed in September 2026 [M]. When a server does get caught, it looks like the IP going silent, not a reset [A]. |
-| Stealth+ (XHTTP) | Works, no published detection. Multiplexing is the best measured counter to TLS-in-TLS, so it's probably the hardest of the TCP methods to spot [P/I]. Splitting upload and download over different paths has no known counter yet [M]. |
-| Turbo (Hysteria2 + Salamander) | Works. The firewall's QUIC checks don't see it [P]. Packet sizes still cluster around 1,200 bytes; Salamander's newer *gecko* mode randomises them [M]. |
+| Stealth (REALITY + Vision) | Works. Its biggest remaining fingerprint is the maximum record size; a CloseNotify fingerprint was fixed in September 2026 [M]. Since Umbra 0.1.7 (Xray 26.11.9) it greets the cover site like Chrome 155 rather than Chrome 133 [M]. When a server does get caught, it looks like the IP going silent, not a reset [A]. |
+| Stealth+ (XHTTP) | Works, no published detection. Multiplexing is the best measured counter to TLS-in-TLS, so it's probably the hardest of the TCP methods to spot [P/I]. Splitting upload and download over different paths has no known counter yet [M]. Its HTTP/2 framing still differs from Chrome's (smaller records, many more WINDOW_UPDATEs); Xray is working on it and no censor is known to use it [M]. |
+| Turbo (Hysteria2 + Salamander) | Works. The firewall's QUIC checks don't see it [P]. Packet sizes still cluster around 1,200 bytes; Salamander's newer *gecko* mode randomises them [M]. In the autumn 2026 waves UDP often kept working when TCP to the same address was cut, but some evenings on China Mobile, and some VPS ranges during APEC, lost IPv4 UDP [A]. |
 | A home IP | Helps: the randomness check only targeted data-center ranges, and the March 2026 blocks clustered on hosting providers [P/M]. But any single IP can still be blocked. |
+
+## December 2026: what changed
+
+**Two waves, both around political events** [A]. From **26 October** (the first day of the Party's
+Fifth Plenum, 26–29 October) and again from **17 November** (the APEC meetings in Shenzhen, 17–19
+November), many self-hosted and commercial servers were cut off, nearly all of them rented servers.
+A common pattern: first one port, then every TCP port of the address, sometimes within hours of the
+owner moving to another port or protocol on the same address. Reports disagree on UDP: some say
+Hysteria2 and ping kept working, others count Hysteria2 among the hardest hit, and during APEC some
+VPS ranges lost UDP while TCP worked. Things eased after the meetings. Sources:
+[net4people #129](https://github.com/net4people/bbs/issues/129) and Chinese forums and posts (V2EX,
+linux.do, X), which we could mostly read only through search results. **What it means
+for Umbra:** keep every rung ready (Turbo, Turbo Hop, a Relay if you can), and when one stops, let
+the app fail over instead of moving the server to a new port on the same address.
+
+**China Mobile evenings** [A]: one December test saw IPv4 UDP black-holed at peak time while REALITY
+ran at full speed and IPv6 UDP still worked. Automatic mode moves to Stealth by itself.
+
+**No new detection of Umbra's methods.** We found no measurement, paper or maintainer report from
+July to December 2026 of the firewall detecting REALITY + Vision, XHTTP or Hysteria2 + Salamander,
+and none of the 109 Xray issues opened from 1 November to 19 December reports a block in China (the
+blocking reports there are about Russia) [P/I]. The maintainers point at **IP blocking** as the main
+threat [M].
+
+**The Chrome fingerprint went stale.** Xray's `chrome` fingerprint was Chrome 133 (early 2025) until
+26.10.x, a ClientHello that no up-to-date Chrome sends since Chrome 155 (October 2026). Russia's
+TSPU is said to target it; nothing shows the GFW doing so. Xray 26.11.9 switched to Chrome 155
+([#7135](https://github.com/XTLS/Xray-core/pull/7135)), and Umbra 0.1.7 ships it [M].
+
+**Cover websites:** since Xray 26.7 the server warns that Microsoft, Apple and iCloud names (and
+.cn/.ru/.ir ones) make a block more likely ([#6508](https://github.com/XTLS/Xray-core/pull/6508)).
+The evidence behind it is anecdotal, but popular cover names are cheap for a censor to check. Umbra
+0.1.7 stopped using Microsoft's; see [Choosing a REALITY cover site](#choosing-a-reality-cover-site).
+
+**QUIC:** since 17 November the firewall injects forged QUIC packets into connections that name
+`x.com` ([net4people #689](https://github.com/net4people/bbs/issues/689)) [P]. Salamander packets name
+nothing, so Turbo isn't affected.
+
+**Worth watching:** machine-learning classifiers spot unshaped proxy traffic almost perfectly in the
+lab, and shaping the first packets of each connection cuts that sharply (two November 2026
+preprints) [P]; the analysis of the leaked Geedge code (USENIX Security '26) finds it matching the
+GFW's own DNS and TLS censors, so that code likely runs inside China too [L]; and reverse engineers
+report that fibre modems from Chinese ISPs carry monitoring plugins that see the names of the sites
+a household visits [A].
+
+**Upstream:** Xray's maintainers said in July 2026 that they would focus on Russia and Iran rather
+than react to new Chinese blocking [M/A]. Xray keeps improving for everyone, but Umbra shouldn't
+count on a fast upstream fix for a China-only block: the protocols' diversity and our own fallbacks
+matter more.
+
+**Seasonal playbook:** early March (the "Two Sessions"), early June, October, big summits held in
+China, and the run-up to the Party Congress in the second half of 2027.
 
 ## Why we don't write our own protocol
 
@@ -167,7 +219,10 @@ From the [REALITY docs](https://github.com/XTLS/REALITY) [M]:
 - A real, foreign website with **TLS 1.3 and HTTP/2**, no redirect.
 - Ideally on the same network as your server (hard for home servers; a mainstream site is the next best thing).
 - **Never** a site behind Cloudflare/Fastly: your server would effectively proxy Cloudflare.
-- Avoid Apple/iCloud (flagged by Xray since v26.3.27).
+- Avoid Apple/iCloud and Microsoft, and names ending in .cn, .ru or .ir. Since Xray 26.7 the
+  server warns at startup that these "will increase the likelihood of your server's IP being
+  blocked by the GFW" [M] (Apple was flagged first, in v26.3.27). Servers set up before Umbra 0.1.7
+  could get a Microsoft one: `sudo umbra doctor` says so, and `sudo umbra cover` picks another.
 - Keep the Chrome fingerprint; Go's default TLS fingerprint is not allowed.
 
 The installer tests a shortlist (`xray tls ping` + an HTTP/2 check) and picks one at random.
@@ -175,6 +230,6 @@ The installer tests a shortlist (`xray tls ping` + an HTTP/2 check) and picks on
 ---
 
 **Legend:** [P] peer-reviewed / GFW Report measurement · [L] analysis of the leaked Geedge firewall code
-(September 2025) · [M] Xray maintainer, official docs or release notes · [A] anecdotal user report · [I] our inference. Research compiled November 2026; this changes fast.
+(September 2025) · [M] Xray maintainer, official docs or release notes · [A] anecdotal user report · [I] our inference. Research compiled November 2026, updated December 2026; this changes fast.
 Check [net4people/bbs](https://github.com/net4people/bbs) and [gfw.report](https://gfw.report)
 for the latest.
